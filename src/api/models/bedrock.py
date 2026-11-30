@@ -1432,6 +1432,10 @@ class BedrockEmbeddingsModel(BaseEmbeddingsModel, ABC):
         return response
 
 
+# Longest text Cohere Embed v3 accepts, in characters.
+COHERE_V3_MAX_CHARS = 2048
+
+
 class CohereEmbeddingsModel(BedrockEmbeddingsModel):
     def _parse_args(self, embeddings_request: EmbeddingsRequest) -> dict:
         texts = []
@@ -1454,7 +1458,11 @@ class CohereEmbeddingsModel(BedrockEmbeddingsModel):
             if encodings:
                 texts.append(ENCODER.decode(encodings))
 
-        # Maximum of 2048 characters
+        # Cohere Embed v3 rejects any text longer than 2048 characters with a
+        # ValidationException ("truncate" only applies to the token limit), so
+        # one long input would fail the whole request. Keep the start of each text.
+        if "embed-english-v3" in embeddings_request.model or "embed-multilingual-v3" in embeddings_request.model:
+            texts = [text[:COHERE_V3_MAX_CHARS] for text in texts]
         args = {
             "texts": texts,
             "input_type": "search_document",
